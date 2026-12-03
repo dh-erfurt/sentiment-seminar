@@ -1,0 +1,36 @@
+nr,chunk_id,text,gold_sentiment,gold_emotion,an_sentiment,mg_sentiment
+1,e0005_c001,Am 3. März kam nach 7 Monaten ein erstes Lebenszeichen der Kinder aus Berlin in Form eines Päckchens,1,,1,1
+2,e0005_c002,das leider fast gänzlich ausgeplündert war.,-1,"Traurigkeit, Kummer",-1,-1
+3,e0005_c003,Der Inhalt bestand aus 1/4 Pfund Schweineschmalz,0,,0,0
+4,e0005_c004,2 frischen ungekochten Eiern,0,,0,0
+5,e0005_c005,die merkwürdiger Weise vollkommen unversehrt hier ankamen,1,"Überraschung, Erstaunen",1,1
+6,e0005_c006,Theetabletten,0,,0,0
+7,e0005_c007,& Rheumatabletten.,0,,0,0
+8,e0005_c008,Eier sind hier solch rarer Artikel,0,,0,1
+9,e0005_c009,daß ich für 1 Ei 1 ganzes Brot tauschen konnte,0,,0,0
+10,e0005_c010,für mich das wertvollste Nahrungsmittel,1,,1,1
+11,e0005_c011,da man immer Hunger hat,-1,,-1,0
+12,e0005_c012,& fast nur von trockenem Brot lebt.,-1,,-1,0
+13,e0005_c052,Am 5ten März starb Frl. Hartoch,-1,"Traurigkeit, Kummer",-1,-1
+14,e0005_c053,80jährig,0,,0,0
+15,e0005_c054,nachdem sie in der Entlausungsanstalt war.,-1,,-1,0
+16,e0006_c001,Mit dem Schmalz aus dem Päckchen bestrich ich meinen 8 Zimmergenossinnen,0,,0,0
+17,e0006_c002,wir sind deren 10,0,,0,0
+18,e0006_c003,je eine Schnitte es war ein ungewohntes Festmahl,1,,1,1
+19,e0006_c004,& die Dankbarkeit groß.,1,"Freude, Ekstase",1,1
+20,e0006_c005,Ich bin Stubenälteste,0,,0,0
+21,e0006_c006,& Zimmerkommandantin,0,,0,0
+22,e0006_c007,habe den Oberbefehl über alle,0,,0,0
+23,e0006_c008,& bin verantwortlich für alles.,0,,0,0
+24,e0006_c029,Kein Stuhl,-1,,0,-1
+25,e0006_c030,"kein Tisch, kein Schrank",-1,,0,-1
+26,e0006_c031,Nägel an den Wänden für die Kleider.,-1,,0,-1
+27,e0006_c034,Jetzt im März ist himmlisches Wetter früh,1,,1,0
+28,e0006_c035,& abends kalt,0,,0,0
+29,e0006_c036,am Tage Sonne,0,,0,0
+30,e0006_c037,& blauer Himmel.,0,,0,0
+31,e0006_c038,Jeden dritten Tag gibt es 1 Kilo Brot pro Kopf,0,,0,0
+32,e0006_c039,mal gut,1,,1,0
+33,e0006_c040,mal ungenießbar,-1,,-1,0
+34,e0006_c041,das natürlich niemals reicht.,-1,,-1,-1
+35,e0006_c114,Heute war ich zum 5ten Mal beim Zahnarzt Dr. Löwy aus Hamburg.,0,,0,0

@@ -1,0 +1,6 @@
+# NRC-Lexika dürfen nicht weitergegeben werden, sie werden zur Laufzeit geladen
+lexika/nrc/
+# hochgeladene Annotationen der Studierenden
+*_annotiert*.xml
+.ipynb_checkpoints/
+__pycache__/
