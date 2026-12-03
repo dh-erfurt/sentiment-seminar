@@ -534,7 +534,6 @@ def vergleiche_lexika(text, schwelle=0, eigene_woerter=None, verneinung=False):
 # ---------------------------------------------------------------------------
 
 _uebung = None
-_meine_annotation = {}
 _letzte_ergebnisse = {}
 
 
@@ -568,36 +567,6 @@ def martha_glass_chunk(nr):
     return daten[nr - 1]["text"]
 
 
-@_freundlich
-def lade_meine_annotation(datei="Uebung-Theresienstadt_annotiert.xml"):
-    """Lädt die eigene Annotation aus dem Annotationsdashboard (Sitzung 23.11.)."""
-    import xml.etree.ElementTree as ET
-    pfad = ORDNER / datei
-    if not pfad.exists():
-        raise Hinweis(f"Die Datei <b>{html.escape(datei)}</b> wurde nicht gefunden. Ziehen Sie Ihre "
-                      "exportierte Datei aus der Sitzung am 23.11. links in die Dateiliste "
-                      "(oder: Pfeil-Symbol „Upload“) und prüfen Sie, ob der Dateiname hier genau "
-                      "übereinstimmt.")
-    try:
-        wurzel = ET.parse(pfad).getroot()
-    except ET.ParseError:
-        raise Hinweis("Die Datei ließ sich nicht lesen. Ist es die XML-Datei aus dem Annotationsdashboard?")
-    _meine_annotation.clear()
-    for chunk in wurzel.iter("chunk"):
-        _meine_annotation[chunk.attrib["id"]] = {
-            "sentiment": chunk.attrib.get("sentiment", "0"),
-            "emotion": chunk.attrib.get("emotion", ""),
-        }
-    ids = {z["chunk_id"] for z in _lade_uebung()}
-    n = len(ids & set(_meine_annotation))
-    if n == 0:
-        _meine_annotation.clear()
-        raise Hinweis("In der Datei sind keine Chunks aus dem Übungsauszug. "
-                      "Ist es die Übungsdatei (nicht die Hausaufgabe)?")
-    _hinweis_box(f"✔ Ihre Annotation ist geladen ({n} Chunks). Sie erscheint ab jetzt bei "
-                 "<code>martha_glass(...)</code> in der Spalte „Sie“.", farbe="#e3f4e8", rand="#2e8b57")
-
-
 def _emotion_kurz(e):
     e = (e or "").strip()
     return e.split(",")[0] if e else "keine"
@@ -611,9 +580,8 @@ def martha_glass(lexikon="SentiWS", schwelle=0, eigene_woerter=None, verneinung=
     nur_abweichungen = _pruefe_ja_nein(nur_abweichungen, "nur_abweichungen")
     daten = _lade_uebung()
     emotion = name == "EmoLex-Emotionen"
-    mit_mir = bool(_meine_annotation)
 
-    zeilen, gleich, ohne_treffer, ich_gleich = [], 0, 0, 0
+    zeilen, gleich, ohne_treffer = [], 0, 0
     an_mg_gleich = 0
     for z in daten:
         e = _bewerte(z["text"], name, schwelle, eigene_woerter, verneinung)
@@ -627,17 +595,11 @@ def martha_glass(lexikon="SentiWS", schwelle=0, eigene_woerter=None, verneinung=
         passt = vorhersage == gold
         gleich += passt
         ohne_treffer += not e["treffer"]
-        ich = ""
-        if mit_mir:
-            m = _meine_annotation.get(z["chunk_id"], {})
-            ich = _emotion_kurz(m.get("emotion")) if emotion else LABEL_KURZ.get(int(m.get("sentiment", 0)), "")
-            ich_gleich += ich == gold
         if nur_abweichungen and passt:
             continue
         zeichen = '<span style="color:#2e8b57">✔</span>' if passt else '<span style="color:#c0392b">✘</span>'
-        ich_zelle = f"<td>{ich}</td>" if mit_mir else ""
         zeilen.append(f"<tr><td>{z['nr']}</td><td>{_markiere(e)}</td><td><b>{vorhersage}</b></td>"
-                      f"<td>{gold}</td>{ich_zelle}<td>{zeichen}</td></tr>")
+                      f"<td>{gold}</td><td>{zeichen}</td></tr>")
 
     n = len(daten)
     prozent = round(100 * gleich / n)
@@ -645,7 +607,7 @@ def martha_glass(lexikon="SentiWS", schwelle=0, eigene_woerter=None, verneinung=
     _letzte_ergebnisse[name] = gleich
 
     kopf = ("<tr><th>Nr.</th><th>Chunk (gefundene Wörter farbig)</th>"
-            f"<th>{name}</th><th>Gold</th>" + ("<th>Sie</th>" if mit_mir else "") + "<th></th></tr>")
+            f"<th>{name}</th><th>Gold</th><th></th></tr>")
     zusammenfassung = [f'<p style="font-size:1.15em">Übereinstimmung von <b>{name}</b> mit dem '
                        f"Goldstandard: <b>{gleich} von {n} Chunks ({prozent} %)</b>"]
     if vorher is not None and vorher != gleich:
@@ -665,9 +627,6 @@ def martha_glass(lexikon="SentiWS", schwelle=0, eigene_woerter=None, verneinung=
     if not emotion:
         zusammenfassung.append(f"<li>Die beiden Annotator*innen AN und MG stimmen untereinander bei "
                                f"<b>{an_mg_gleich} von {n}</b> Chunks überein.</li>")
-    if mit_mir:
-        zusammenfassung.append(f"<li>Sie selbst stimmen bei <b>{ich_gleich} von {n}</b> Chunks mit dem "
-                               "Goldstandard überein.</li>")
     zusammenfassung.append("</ul>")
     if nur_abweichungen:
         zusammenfassung.append("<p><i>Angezeigt werden nur die Chunks, bei denen Lexikon und "
@@ -717,53 +676,82 @@ def _lade_tagebuch():
     return _tagebuch
 
 
-@_freundlich
-def zeitverlauf(lexikon="SentiWS", schwelle=0, eigene_woerter=None, verneinung=False,
-                mit_gold=True):
-    """Zeichnet den Sentimentverlauf des Theresienstädter Tagebuchs Monat für Monat."""
-    import matplotlib.pyplot as plt
-    name = _lexikon_name(lexikon)
-    if name == "EmoLex-Emotionen":
-        raise Hinweis('Der Zeitverlauf funktioniert nur mit Sentiment-Lexika: "SentiWS", "EmoLex" oder "NRC-VAD".')
+def _monatsverlauf(name, schwelle, eigene_woerter, verneinung):
     monate = defaultdict(list)
     for z in _lade_tagebuch():
         e = _bewerte(z["text"], name, schwelle, eigene_woerter, verneinung)
         monate[z["datum"][:7]].append(e["label"])
+    return {m: statistics.mean(werte) for m, werte in monate.items()}, {m: len(w) for m, w in monate.items()}
+
+
+def _korrelation_text(a, b):
+    try:
+        return f"{statistics.correlation(a, b):.2f}".replace(".", ",")
+    except statistics.StatisticsError:
+        return "–"
+
+
+@_freundlich
+def zeitverlauf(lexikon="SentiWS", schwelle=0, eigene_woerter=None, verneinung=False,
+                mit_gold=True):
+    """Zeichnet den Sentimentverlauf des Theresienstädter Tagebuchs Monat für Monat.
+    Mit eigenen Wörtern, Verneinung oder Schwelle wird zusätzlich der Verlauf
+    ohne diese Änderungen gezeigt (vorher/nachher)."""
+    import matplotlib.pyplot as plt
+    name = _lexikon_name(lexikon)
+    if name == "EmoLex-Emotionen":
+        raise Hinweis('Der Zeitverlauf funktioniert nur mit Sentiment-Lexika: "SentiWS", "EmoLex" oder "NRC-VAD".')
+    _pruefe_eigene_woerter(eigene_woerter, name)
+    geaendert = bool(eigene_woerter) or verneinung or schwelle != 0
+
+    jetzt, anzahl = _monatsverlauf(name, schwelle, eigene_woerter, verneinung)
+    x = sorted(jetzt)
+    y = [jetzt[m] for m in x]
+    if geaendert:
+        vorher_d, _ = _monatsverlauf(name, 0, None, False)
+        vorher = [vorher_d[m] for m in x]
     gold = {}
     with open(DATEN_ORDNER / "gold_monate.csv", encoding="utf-8") as f:
         for zeile in csv.DictReader(f):
             gold[zeile["monat"]] = float(zeile["gold_sentiment_mittel"])
+    g = [gold.get(m, float("nan")) for m in x]
 
-    x = sorted(monate)
-    y = [statistics.mean(monate[m]) for m in x]
     fig, ax = plt.subplots(figsize=(11, 4.2))
     ax.axhline(0, color="#999", lw=0.8)
-    ax.plot(x, y, marker="o", color="#d08c00", lw=2, label=f"{name} (Lexikon)")
-    text_r = ""
+    if geaendert:
+        ax.plot(x, vorher, marker="o", color="#d08c00", lw=1.2, alpha=0.35, ms=4,
+                label=f"{name} ohne Ihre Änderungen")
+        ax.plot(x, y, marker="o", color="#d08c00", lw=2.2, label=f"{name} mit Ihren Änderungen")
+    else:
+        ax.plot(x, y, marker="o", color="#d08c00", lw=2, label=f"{name} (Lexikon)")
     if mit_gold:
-        g = [gold.get(m, float("nan")) for m in x]
         ax.plot(x, g, marker="s", color="#555", lw=2, ls="--", label="Goldstandard (Menschen)")
-        try:
-            r = statistics.correlation(y, g)
-            text_r = f"Ähnlichkeit der beiden Kurven (Korrelation): {r:.2f}".replace(".", ",")
-        except statistics.StatisticsError:
-            pass
-    duenn = [m for m in x if len(monate[m]) < 30]
-    for m in duenn:
-        ax.axvspan(x.index(m) - 0.5, x.index(m) + 0.5, color="#eee", zorder=0)
-    ax.set_ylim(-1, 1)
-    ax.set_ylabel("durchschnittliches Sentiment\n(−1 negativ … +1 positiv)")
+    for m in x:
+        if anzahl[m] < 30:
+            ax.axvspan(x.index(m) - 0.5, x.index(m) + 0.5, color="#eee", zorder=0)
+    alle_werte = [abs(v) for v in y + g + (vorher if geaendert else []) if v == v]
+    grenze = 0.5 if max(alle_werte, default=0) < 0.45 else 1
+    ax.set_ylim(-grenze, grenze)
+    ax.set_ylabel("durchschnittliches Sentiment\n(negativ … positiv)")
     ax.set_title("Theresienstädter Tagebuch von Martha Glass, Sentiment pro Monat")
     ax.set_xticks(range(len(x)))
     ax.set_xticklabels([f"{m[5:7]}/{m[2:4]}" for m in x], rotation=90, fontsize=8)
     ax.legend(loc="upper left")
     fig.tight_layout()
     plt.show()
-    hinweis = ("Grau hinterlegt: Monate mit weniger als 30 Chunks. Dort reichen schon wenige "
-               "Sätze, um die Kurve stark ausschlagen zu lassen.")
-    if text_r:
-        hinweis = text_r + " (1 = gleicher Verlauf, 0 = kein Zusammenhang). " + hinweis
-    _hinweis_box(hinweis, farbe="#f4f4f4", rand="#999")
+
+    teile = []
+    if mit_gold:
+        if geaendert:
+            r_vorher, r_jetzt = _korrelation_text(vorher, g), _korrelation_text(y, g)
+            teile.append(f"<b>Ähnlichkeit mit dem Goldstandard (Korrelation): vorher {r_vorher} → "
+                         f"jetzt {r_jetzt}</b>")
+        else:
+            teile.append(f"<b>Ähnlichkeit mit dem Goldstandard (Korrelation): {_korrelation_text(y, g)}</b>")
+        teile.append("(1 = gleicher Verlauf, 0 = kein Zusammenhang).")
+    teile.append("Grau hinterlegt: Monate mit weniger als 30 Chunks. Dort reichen schon wenige "
+                 "Sätze, um die Kurve stark ausschlagen zu lassen.")
+    _hinweis_box(" ".join(teile), farbe="#f4f4f4", rand="#999")
 
 
 @_freundlich
